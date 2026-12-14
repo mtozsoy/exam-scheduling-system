@@ -1,6 +1,6 @@
 import sys
 import os
-from datetime import date, time
+from datetime import date, time, timedelta
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
@@ -84,8 +84,8 @@ def test_workload_distribution():
             db=db,
             course_code=real_course_code,
             duration_minutes=90,
-            start_date=date(2026, 8, 28),
-            end_date=date(2026, 8, 29),
+            start_date=date.today() + timedelta(days=1),
+            end_date=date.today() + timedelta(days=3),
             daily_start_time=time(9, 0),
             daily_end_time=time(17, 0),
             available_rooms=rooms

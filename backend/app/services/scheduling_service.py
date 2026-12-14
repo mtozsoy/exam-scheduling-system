@@ -10,9 +10,13 @@ from app.models.invigilator import Invigilator
 from app.models.exam_invigilator import ExamInvigilator
 from app.models.room import Room
 from app.models.academic_calendar import AcademicCalendar
-from app.core.config import STUDENT_EXAM_BUFFER_MINUTES
+from app.core.config import EXAM_EXCLUDED_WEEKDAYS, STUDENT_EXAM_BUFFER_MINUTES
 
 class SchedulingService:
+    @staticmethod
+    def _no_students_message(course_code: str) -> str:
+        return f"Bu derse ({course_code}) kayıtlı öğrenci bulunmuyor, sınav planlanamaz."
+
     @staticmethod
     def detect_student_exam_conflicts(db: Session) -> list[dict]:
         # 1. Tüm sınavları çek ve tarihlerine göre grupla (Aynı tarihteki sınavları karşılaştırmak için)
@@ -94,6 +98,13 @@ class SchedulingService:
         if not (active_calendar.start_date <= exam_date <= active_calendar.end_date):
             return {"valid": False, "message": f"Sınav tarihi akademik takvimde belirtilen {exam_type} sınav aralığı dışında."}
 
+        # Geçmiş bir zamana veya sınav yapılmayan bir güne planlama yapılamaz
+        if datetime.combine(exam_date, start_time) <= datetime.now():
+            return {"valid": False, "message": "Sınav geçmiş bir tarih veya saate planlanamaz."}
+
+        if exam_date.weekday() in EXAM_EXCLUDED_WEEKDAYS:
+            return {"valid": False, "message": "Pazar günü sınav planlanamaz."}
+
         # 1. Aynı course_code ve exam_type için aktif takvim aralığında zaten bir sınav kaydı var mı?
         query = select(Exam).where(
             Exam.course_code == course_code,
@@ -118,6 +129,8 @@ class SchedulingService:
             course_students_map[e.course_code].add(e.student_number)
             
         target_students = course_students_map.get(course_code, set())
+        if not target_students:
+            return {"valid": False, "message": SchedulingService._no_students_message(course_code)}
         
         daily_exams = db.execute(
             select(Exam).where(Exam.date == exam_date)
@@ -226,13 +239,24 @@ class SchedulingService:
         # 4. 30 dakikalık periyotlarla olası tüm zaman slotlarını dene
         available_slots = []
         current_date = start_date
+        now = datetime.now()
         
         while current_date <= end_date:
+            # Sınav yapılmayan günleri atla
+            if current_date.weekday() in EXAM_EXCLUDED_WEEKDAYS:
+                current_date += timedelta(days=1)
+                continue
+
             current_time = datetime.combine(current_date, daily_start_time)
             end_time_limit = datetime.combine(current_date, daily_end_time)
             
             while current_time + timedelta(minutes=duration_minutes) <= end_time_limit:
                 slot_end_time = current_time + timedelta(minutes=duration_minutes)
+                # Başlangıcı geçmişte kalan saatler önerilmez
+                if current_time <= now:
+                    current_time += timedelta(minutes=30)
+                    continue
+
                 is_overlapping = False
                 
                 # Bu potansiyel saat, bloke edilmiş bir saat ile çakışıyor mu?
@@ -331,6 +355,24 @@ class SchedulingService:
         available_rooms: list
     ) -> dict:
         
+        # 0. Plan üretmeden önce temel koşulları kontrol et
+        if end_date < date.today():
+            return {
+                "success": False,
+                "message": f"Aktif akademik takvimin süresi dolmuş (bitiş: {end_date.strftime('%d.%m.%Y')}). Lütfen Akademik Takvim sayfasından tarihleri güncelleyin.",
+                "proposals": []
+            }
+
+        has_students = db.execute(
+            select(StudentCourse).where(StudentCourse.course_code == course_code)
+        ).scalars().first()
+        if not has_students:
+            return {
+                "success": False,
+                "message": SchedulingService._no_students_message(course_code),
+                "proposals": []
+            }
+
         # 1. Önce öğrenci çakışması yaratmayan güvenli zaman dilimlerini (slotları) hesapla
         available_slots = SchedulingService.suggest_exam_time_slots(
             db=db,
@@ -437,7 +479,9 @@ class SchedulingService:
                 
                 # Her dersliğe bir gözetmen ata
                 for i, dist in enumerate(distributions):
-                    dist["invigilator_id"] = assigned_invigilators[i].invigilator_id
+                    invigilator = assigned_invigilators[i]
+                    dist["invigilator_id"] = invigilator.invigilator_id
+                    dist["invigilator_name"] = f"{invigilator.first_name} {invigilator.last_name}"
                     
                 proposals.append({
                     "date": slot["date"],

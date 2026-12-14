@@ -6,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from sqlalchemy import select
 import os
+from datetime import date, timedelta
 
 from app.main import app
 from app.db.database import get_db, Base
@@ -14,6 +15,14 @@ from app.models.invigilator import Invigilator
 from app.models.course import Course
 from app.models.academic_calendar import AcademicCalendar
 from app.models.exam import Exam
+from app.models.student import Student
+from app.models.student_course import StudentCourse
+
+RACE_STUDENT = 999000002
+
+
+def next_monday() -> date:
+    return date.today() + timedelta(days=7 - date.today().weekday())
 
 # Use the real database to test real locking behavior
 # The test will create a course, room, invigilator, then attempt 2 concurrent confirmations
@@ -36,6 +45,8 @@ def client_real_db():
         db.execute(ExamRoom.__table__.delete().where(ExamRoom.exam_id.in_(exams_to_delete)))
         db.execute(ExamInvigilator.__table__.delete().where(ExamInvigilator.exam_id.in_(exams_to_delete)))
     db.execute(Exam.__table__.delete().where(Exam.course_code == 'RACE101'))
+    db.execute(StudentCourse.__table__.delete().where(StudentCourse.course_code == 'RACE101'))
+    db.execute(Student.__table__.delete().where(Student.student_number == RACE_STUDENT))
     db.execute(Course.__table__.delete().where(Course.course_code == 'RACE101'))
     db.execute(Room.__table__.delete().where(Room.room_code == 'RACEROOM'))
     db.execute(Invigilator.__table__.delete().where(Invigilator.first_name == 'Race'))
@@ -50,11 +61,14 @@ def client_real_db():
         academic_year='2026-2027', 
         semester='Güz', 
         exam_type='RaceExam', 
-        start_date='2026-11-01', 
-        end_date='2026-11-30', 
+        start_date=date.today(),
+        end_date=date.today() + timedelta(days=30),
         is_active=True
     )
-    db.add_all([c, r, i, ac])
+    s = Student(student_number=RACE_STUDENT, first_name='Race', last_name='Student')
+    db.add_all([c, r, i, ac, s])
+    db.flush()
+    db.add(StudentCourse(student_number=RACE_STUDENT, course_code='RACE101'))
     db.commit()
     db.refresh(i)
     
@@ -70,6 +84,8 @@ def client_real_db():
         db.execute(ExamRoom.__table__.delete().where(ExamRoom.exam_id.in_(exams_to_delete)))
         db.execute(ExamInvigilator.__table__.delete().where(ExamInvigilator.exam_id.in_(exams_to_delete)))
     db.execute(Exam.__table__.delete().where(Exam.course_code == 'RACE101'))
+    db.execute(StudentCourse.__table__.delete().where(StudentCourse.course_code == 'RACE101'))
+    db.execute(Student.__table__.delete().where(Student.student_number == RACE_STUDENT))
     db.execute(Course.__table__.delete().where(Course.course_code == 'RACE101'))
     db.execute(Room.__table__.delete().where(Room.room_code == 'RACEROOM'))
     db.execute(Invigilator.__table__.delete().where(Invigilator.first_name == 'Race'))
@@ -81,12 +97,12 @@ def test_concurrent_scheduling_race_condition(client_real_db):
     client, invig_id = client_real_db
     
     # We will fire two threads hitting /api/v1/scheduling/confirm at the exact same time
-    # They will both try to book RACEROOM and invig_id at 2026-11-05 10:00 for RACE101
+    # They will both try to book RACEROOM and invig_id next Monday 10:00 for RACE101
     
     payload = {
         "course_code": "RACE101",
         "exam_type": "RaceExam",
-        "date": "2026-11-05",
+        "date": next_monday().isoformat(),
         "start_time": "10:00:00",
         "duration_minutes": 90,
         "rooms": [

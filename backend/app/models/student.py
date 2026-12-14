@@ -9,7 +9,7 @@ class Student(Base):
     __tablename__ = "Ogrenci"
 
     student_number: Mapped[int] = mapped_column(
-        Integer, primary_key=True, name="OgrenciNo"
+        Integer, primary_key=True, autoincrement=False, name="OgrenciNo"
     )
     first_name: Mapped[str] = mapped_column(String(50), name="Ad")
     last_name: Mapped[str] = mapped_column(String(50), name="Soyad")

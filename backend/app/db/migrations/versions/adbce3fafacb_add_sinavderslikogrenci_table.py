@@ -20,15 +20,24 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
+    # Sütun tipleri ve CASCADE kuralları mevcut SQL Server şemasıyla aynı olmalı:
+    # DerslikKodu NVARCHAR olduğu için VARCHAR bir sütun ona yabancı anahtar olamaz.
     op.create_table(
         'SinavDerslikOgrenci',
         sa.Column('SinavID', sa.Integer(), nullable=False),
-        sa.Column('DerslikKodu', sa.String(length=20), nullable=False),
+        sa.Column('DerslikKodu', sa.NVARCHAR(length=20), nullable=False),
         sa.Column('OgrenciNo', sa.Integer(), nullable=False),
-        sa.ForeignKeyConstraint(['SinavID'], ['Sinav.SinavID'], ),
-        sa.ForeignKeyConstraint(['DerslikKodu'], ['Derslik.DerslikKodu'], ),
-        sa.ForeignKeyConstraint(['OgrenciNo'], ['Ogrenci.OgrenciNo'], ),
-        sa.PrimaryKeyConstraint('SinavID', 'DerslikKodu', 'OgrenciNo')
+        sa.ForeignKeyConstraint(
+            ['SinavID'], ['Sinav.SinavID'],
+            name='FK_SinavDerslikOgrenci_Sinav', ondelete='CASCADE'),
+        sa.ForeignKeyConstraint(
+            ['DerslikKodu'], ['Derslik.DerslikKodu'],
+            name='FK_SinavDerslikOgrenci_Derslik', ondelete='CASCADE'),
+        sa.ForeignKeyConstraint(
+            ['OgrenciNo'], ['Ogrenci.OgrenciNo'],
+            name='FK_SinavDerslikOgrenci_Ogrenci', ondelete='CASCADE'),
+        sa.PrimaryKeyConstraint(
+            'SinavID', 'DerslikKodu', 'OgrenciNo', name='PK_SinavDerslikOgrenci')
     )
 
 

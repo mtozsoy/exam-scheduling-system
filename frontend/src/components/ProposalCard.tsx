@@ -43,11 +43,9 @@ const ProposalCard: React.FC<ProposalCardProps> = ({
                 <div className="room-details">
                   <span>Kapasite: {room.capacity}</span>
                   <span>Atanan: {room.assigned_count}</span>
-                  {room.invigilator_id && (
-                    <span className="invigilator">
-                      Gözetmen ID: {room.invigilator_id}
-                    </span>
-                  )}
+                  <span className="invigilator">
+                    Gözetmen: {room.invigilator_name}
+                  </span>
                 </div>
               </div>
             ))}

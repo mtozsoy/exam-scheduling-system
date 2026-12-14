@@ -19,6 +19,7 @@ export interface RoomDistribution {
   assigned_count: number;
   students: number[];
   invigilator_id: number;
+  invigilator_name: string;
 }
 
 export interface Proposal {

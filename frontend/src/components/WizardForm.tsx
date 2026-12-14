@@ -37,10 +37,6 @@ const WizardForm: React.FC<WizardFormProps> = ({ onProposalsReceived, examType, 
         
         setCourses(coursesData);
         setScheduledExams(examsData);
-        
-        if (coursesData.length > 0) {
-          setCourseCode(coursesData[0].course_code);
-        }
       } catch (err: any) {
         setInitError(err.message || 'Veriler yüklenirken bir hata oluştu.');
       } finally {
@@ -63,24 +59,12 @@ const WizardForm: React.FC<WizardFormProps> = ({ onProposalsReceived, examType, 
     });
   }, [scheduledExams, examType, activeCalendar]);
 
-  // Update selected course if the current one is now disabled due to examType change
+  // Clear the selection if the current course is now disabled due to examType change
   useEffect(() => {
-    if (courses.length > 0) {
-      const isCurrentScheduled = isCourseScheduledInActiveCalendar(courseCode);
-      
-      if (isCurrentScheduled) {
-        // Find first available course
-        const firstAvailable = courses.find(
-          c => !isCourseScheduledInActiveCalendar(c.course_code)
-        );
-        if (firstAvailable) {
-          setCourseCode(firstAvailable.course_code);
-        } else {
-          setCourseCode(''); // No courses available
-        }
-      }
+    if (courseCode && isCourseScheduledInActiveCalendar(courseCode)) {
+      setCourseCode('');
     }
-  }, [examType, scheduledExams, courses, courseCode, activeCalendar, isCourseScheduledInActiveCalendar]);
+  }, [courseCode, isCourseScheduledInActiveCalendar]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,6 +124,7 @@ const WizardForm: React.FC<WizardFormProps> = ({ onProposalsReceived, examType, 
             onChange={(e) => setCourseCode(e.target.value)}
             required
           >
+            <option value="" disabled>Ders seçin</option>
             {courses.map(c => {
               const isScheduled = isCourseScheduledInActiveCalendar(c.course_code);
               return (

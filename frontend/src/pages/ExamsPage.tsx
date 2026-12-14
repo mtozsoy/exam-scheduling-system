@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { getExams, getCourses, updateExam, deleteExam, getExamDistributions } from '../services/api';
+import { getExams, getCourses, updateExam, deleteExam, getExamDistributions, getExamInvigilators } from '../services/api';
 import type { Exam, ExamUpdateData, StudentExamRoomResponse } from '../types/exams';
 import type { Course } from '../types/scheduling';
+import type { Invigilator } from '../types/invigilators';
 import './ExamsPage.css';
 
 const ExamsPage: React.FC = () => {
@@ -28,6 +29,7 @@ const ExamsPage: React.FC = () => {
 
   // Distribution State
   const [distributions, setDistributions] = useState<StudentExamRoomResponse[]>([]);
+  const [invigilators, setInvigilators] = useState<Invigilator[]>([]);
   const [loadingDistributions, setLoadingDistributions] = useState<boolean>(false);
 
   useEffect(() => {
@@ -109,10 +111,15 @@ const ExamsPage: React.FC = () => {
     try {
       setLoadingDistributions(true);
       setDistributions([]);
-      const distData = await getExamDistributions(exam.exam_id);
+      setInvigilators([]);
+      const [distData, invigilatorData] = await Promise.all([
+        getExamDistributions(exam.exam_id),
+        getExamInvigilators(exam.exam_id)
+      ]);
       setDistributions(distData);
+      setInvigilators(invigilatorData);
     } catch (err: any) {
-      console.error("Dağılımlar yüklenemedi", err);
+      console.error("Sınav detayı yüklenemedi", err);
     } finally {
       setLoadingDistributions(false);
     }
@@ -313,6 +320,14 @@ const ExamsPage: React.FC = () => {
                   <div className="detail-row">
                     <span className="detail-label">Süre:</span>
                     <span className="detail-value">{selectedExam.duration_minutes} dk</span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="detail-label">Gözetmenler:</span>
+                    <span className="detail-value">
+                      {loadingDistributions
+                        ? 'Yükleniyor...'
+                        : invigilators.map(i => `${i.first_name} ${i.last_name}`).join(', ') || '-'}
+                    </span>
                   </div>
 
                   <div className="distributions-section">

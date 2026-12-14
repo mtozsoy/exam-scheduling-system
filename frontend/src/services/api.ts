@@ -240,6 +240,13 @@ export async function getExamDistributions(examId: number): Promise<StudentExamR
 }
 
 /**
+ * Sınavda görevli gözetmenleri getirir.
+ */
+export async function getExamInvigilators(examId: number): Promise<Invigilator[]> {
+  return fetchWithErrorHandling<Invigilator[]>(`${BASE_URL}/exams/${examId}/invigilators`);
+}
+
+/**
  * Sistemdeki tüm derslikleri (Rooms) getirir.
  */
 export async function getRooms(): Promise<Room[]> {
